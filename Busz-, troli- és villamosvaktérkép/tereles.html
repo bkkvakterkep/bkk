@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Terelés</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="vendor/maplibre-gl.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="tereles">
+  <div class="app">
+    <aside class="panel">
+      <header class="brand">
+        <nav class="switch" aria-label="Oldalak">
+          <a href="index.html">Troli</a>
+          <a href="busz.html">Busz</a>
+          <a href="tereles.html" aria-current="page">Terelés</a>
+          <a href="tervezo.html">Tervező</a>
+        </nav>
+        <h1>Terelés</h1>
+        <p class="progress" id="feedText"></p>
+      </header>
+
+      <section class="case">
+        <label class="notes-label" for="caseTitle">Az eset neve</label>
+        <input type="text" class="search" id="caseTitle" placeholder="Pl. Rákóczi út lezárása" autocomplete="off">
+      </section>
+
+      <section class="step first">
+        <h3><span class="num">1</span>Akadály</h3>
+        <div class="mode" role="radiogroup" aria-label="Az akadály fajtája">
+          <button type="button" role="radio" data-kind="section">Útszakasz</button>
+          <button type="button" role="radio" data-kind="point">Pont / csomópont</button>
+        </div>
+        <p class="hint" id="obstacleHint"></p>
+        <div class="tools" id="sectionTools">
+          <button type="button" class="btn draw-toggle" id="obstacleDraw">Rajzolás</button>
+          <button type="button" class="btn" id="obstacleUndo" title="⌘Z / Ctrl+Z vagy jobb klikk">Vissza</button>
+          <button type="button" class="btn" id="obstacleNew" title="N">Új darab</button>
+          <button type="button" class="btn" id="obstacleClear">Törlés</button>
+        </div>
+        <label class="check" id="onewayRow">
+          <input type="checkbox" id="onewayToggle">
+          <span>Csak egy irányban zárt (amerre rajzoltad)</span>
+        </label>
+        <div class="radius" id="radiusRow">
+          <label for="radius">Sugár</label>
+          <input type="range" id="radius" min="15" max="250" step="5" value="35">
+          <output id="radiusOut">35 m</output>
+        </div>
+        <p class="place-desc" id="obstacleDesc" hidden></p>
+      </section>
+
+      <section class="step">
+        <h3><span class="num">2</span>Érintett viszonylatok</h3>
+        <p class="hint" id="affectedHint">Jelöld be az akadályt a térképen: a program a BKK menetrendi adataiból (GTFS) kiírja, mely nappali autóbusz- és trolibuszvonalak járnak arra.</p>
+        <ul class="aff-list" id="affList"></ul>
+        <div class="add-row">
+          <input type="text" class="search" id="addRoute" list="routeNames" placeholder="Vonal hozzáadása kézzel, pl. 9" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Vonal hozzáadása">
+          <datalist id="routeNames"></datalist>
+          <button type="button" class="btn" id="addRouteBtn">Hozzáadás</button>
+        </div>
+        <label class="check">
+          <input type="checkbox" id="routesToggle" checked>
+          <span>Az érintett vonalak a térképen</span>
+        </label>
+        <details class="per-line" id="nearBlock" hidden>
+          <summary>A közelben járó, nem érintett vonalak</summary>
+          <p class="hint">Ezekre irányíthatók az utasok; rámutatva a térképen is látszanak.</p>
+          <div class="answer-grid small" id="nearGrid"></div>
+        </details>
+      </section>
+
+      <section class="step">
+        <h3><span class="num">3</span>Terelési útvonalak</h3>
+        <p class="hint">Rajzold be, merre mehetnek a vonalak, és jelöld meg, melyik vonal melyik terelést használja (fent, irányonként is választható).</p>
+        <div id="detourList"></div>
+        <button type="button" class="btn quiet" id="addDetour">+ Új terelési útvonal</button>
+      </section>
+
+      <section class="step">
+        <h3><span class="num">4</span>Összefoglaló</h3>
+        <pre class="summary" id="summary"></pre>
+        <div class="actions">
+          <button type="button" class="btn" id="copyBtn">Másolás</button>
+          <button type="button" class="btn" id="exportBtn">Mentés fájlba</button>
+          <button type="button" class="btn" id="importBtn">Betöltés</button>
+          <input type="file" id="importFile" accept=".json,application/json" hidden>
+        </div>
+        <div class="cases">
+          <div class="cases-head">
+            <span>Mentett esetek</span>
+            <button type="button" class="link" id="saveCase">Mentés</button>
+            <button type="button" class="link" id="newCase">Új eset</button>
+          </div>
+          <ul class="case-list" id="caseList"></ul>
+        </div>
+      </section>
+
+      <details class="help">
+        <summary>Hogyan használd?</summary>
+        <ul>
+          <li><b>Akadály:</b> <i>Útszakasz</i> módban kattints a lezárt szakasz elejére, majd sorban a végéig; két kattintás között a vonal követi az utcákat. Több, külön darab is lehet (<kbd>N</kbd>). <i>Pont</i> módban egy kattintás: a kör sugarát a csúszkával állítod.</li>
+          <li><b>Érintett vonalak:</b> az a vonal, amelyik legalább 40 métert a lezárt szakaszon halad (csak keresztezni nem elég), illetve áthalad a körön. Irányonként és útvonalváltozatonként (betétjáratok is) számol; a <i>részben</i> jelzés azt mutatja, hogy a menetek mekkora része érintett. A kimaradó megállókat a berajzolt terelés alapján számolja: kimarad, ami a vonal útvonalán a terelés elágazása és visszatérése között van, és a terelés sem halad el mellette.</li>
+          <li><b>Terelés:</b> <i>+ Új terelési útvonal</i>, majd kattintgatva rajzold be. A vonalszámokra kattintva rendeled hozzá a vonalakat; irányonként a 2. lépés legördülő listáiban. <i>Csak a rajz irányában</i>: egyirányú terelés, nyilakkal.</li>
+          <li>Rajzolás közben a térkép tetején lévő <i>Rajzolás befejezése</i> gombbal (vagy <kbd>Esc</kbd>) zárod le az akadályt vagy a terelést; a <i>Rajzolás</i> gombbal később folytathatod.</li>
+          <li>Billentyűk: <kbd>Esc</kbd> – rajzolás vége, <kbd>⌘Z</kbd> / <kbd>Ctrl+Z</kbd> vagy jobb klikk – visszavonás, <kbd>N</kbd> – új darab.</li>
+          <li>Az aktuális esetet a böngésző megjegyzi. A <i>Mentés fájlba</i> JSON-fájlt ad, amit később (más gépen is) visszatölthetsz.</li>
+        </ul>
+      </details>
+
+      <footer class="credits">
+        <p id="feedInfo"></p>
+        <p>Térkép: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> közreműködők · Betűkészlet: Noto Sans (OFL)</p>
+      </footer>
+    </aside>
+
+    <main class="map-wrap">
+      <div id="map"></div>
+      <div class="map-hint" id="mapHint" hidden></div>
+      <button type="button" class="map-btn" id="fitBtn" title="Az akadály és a terelések">Az akadályhoz</button>
+      <div class="toast" id="toast" role="status" hidden></div>
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="data/bus-network.js"></script>
+  <script src="data/street-names.js"></script>
+  <script src="data/tereles-routes.js"></script>
+  <script src="js/network.js"></script>
+  <script src="js/basemap.js"></script>
+  <script src="js/incident.js"></script>
+  <script src="vendor/glyphs.js"></script>
+  <script src="js/streetnames.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/tereles.js"></script>
+</body>
+</html>

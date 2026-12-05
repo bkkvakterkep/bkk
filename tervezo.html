@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vonaltervező</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="vendor/maplibre-gl.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="tervezo">
+  <div class="app">
+    <aside class="panel">
+      <header class="brand">
+        <nav class="switch" aria-label="Oldalak">
+          <a href="index.html">Troli</a>
+          <a href="busz.html">Busz</a>
+          <a href="tereles.html">Terelés</a>
+          <a href="tervezo.html" aria-current="page">Tervező</a>
+        </nav>
+        <h1>Vonaltervező</h1>
+        <p class="progress">Saját viszonylatok rajzolása, megállókkal, a meglévő hálózat mellé</p>
+      </header>
+
+      <section class="case">
+        <label class="notes-label" for="planTitle">A terv neve</label>
+        <input type="text" class="search" id="planTitle" placeholder="Pl. Új körjárat Zuglóban" autocomplete="off">
+      </section>
+
+      <section class="step first">
+        <h3><span class="num">1</span>Viszonylatok</h3>
+        <p class="hint">Kattintgatva rajzold be az útvonalat: két pont között a vonal követi az utcákat. Utána a <i>Megállók</i> gombbal kattints a vonalon a megállók helyére.</p>
+        <div id="lineList"></div>
+        <button type="button" class="btn quiet" id="addLine">+ Új viszonylat</button>
+        <label class="check">
+          <input type="checkbox" id="snapToggle" checked>
+          <span>Utcákhoz igazítás</span>
+        </label>
+      </section>
+
+      <section class="step">
+        <h3><span class="num">2</span>Meglévő hálózat</h3>
+        <label class="check">
+          <input type="checkbox" id="networkToggle">
+          <span>A BKK nappali busz- és trolivonalai a térképen</span>
+        </label>
+        <p class="hint">Rámutatva látod a vonalszámukat. A viszonylatok kártyáján a közös szakaszon járó vonalak is ott vannak: rájuk mutatva kiemeli őket a térkép.</p>
+      </section>
+
+      <section class="step">
+        <h3><span class="num">3</span>Összefoglaló</h3>
+        <pre class="summary" id="summary"></pre>
+        <div class="actions">
+          <button type="button" class="btn" id="copyBtn">Másolás</button>
+          <button type="button" class="btn" id="exportBtn">Mentés fájlba</button>
+          <button type="button" class="btn" id="importBtn">Betöltés</button>
+          <input type="file" id="importFile" accept=".json,application/json" hidden>
+        </div>
+        <div class="cases">
+          <div class="cases-head">
+            <span>Mentett tervek</span>
+            <button type="button" class="link" id="savePlan">Mentés</button>
+            <button type="button" class="link" id="newPlan">Új terv</button>
+          </div>
+          <ul class="case-list" id="planList"></ul>
+        </div>
+      </section>
+
+      <details class="help">
+        <summary>Hogyan használd?</summary>
+        <ul>
+          <li><b>Útvonal:</b> <i>+ Új viszonylat</i>, majd kattints a kezdőpontra és sorban a fordulópontokra. Két kattintás között a vonal követi az utcákat; ha nem arra viszi, amerre szeretnéd, tegyél közbülső pontot. Az <i>Utcákhoz igazítás</i> kikapcsolásával egyenes vonalat húz (pl. villamospályához).</li>
+          <li><b>Megállók:</b> a kártya <i>Megállók</i> gombja után a vonalra kattintva teszel le megállót; a nevét a közeli utcákból adja, a listában átírhatod. Meglévő megállóra kattintva törlöd.</li>
+          <li><b>Irány:</b> ha a két irány más utcán jár (egyirányú utcapár, hurok), válaszd a <i>Csak a rajz irányában</i> beállítást, és rajzold körbe; nyilak mutatják az irányt.</li>
+          <li>A kártyán látod a hosszt, a megállók átlagos távolságát és a becsült menetidőt (járműfajtánként jellemző átlagsebességgel), valamint hogy mely meglévő vonalakkal fut közös szakaszon.</li>
+          <li>Billentyűk: <kbd>Esc</kbd> – rajzolás vége, <kbd>⌘Z</kbd> / <kbd>Ctrl+Z</kbd> vagy jobb klikk – visszavonás, <kbd>N</kbd> – új darab.</li>
+          <li>Az aktuális tervet a böngésző megjegyzi. A <i>Mentés fájlba</i> JSON-fájlt ad, amit később (más gépen is) visszatölthetsz.</li>
+        </ul>
+      </details>
+
+      <footer class="credits">
+        <p id="feedInfo"></p>
+        <p>Térkép: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> közreműködők · Betűkészlet: Noto Sans (OFL)</p>
+      </footer>
+    </aside>
+
+    <main class="map-wrap">
+      <div id="map"></div>
+      <div class="map-hint" id="mapHint" hidden></div>
+      <div class="map-tools">
+        <label class="map-btn map-check" title="Utcanevek a térképen (nagyítva látszanak)">
+          <input type="checkbox" id="namesToggle" checked autocomplete="off">
+          <span>Utcanevek</span>
+        </label>
+        <button type="button" class="map-btn" id="fitBtn" title="Az összes viszonylat">A tervhez</button>
+      </div>
+      <div class="toast" id="toast" role="status" hidden></div>
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="data/bus-network.js"></script>
+  <script src="data/street-names.js"></script>
+  <script src="data/tereles-routes.js"></script>
+  <script src="js/network.js"></script>
+  <script src="js/basemap.js"></script>
+  <script src="js/incident.js"></script>
+  <script src="vendor/glyphs.js"></script>
+  <script src="js/streetnames.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/tervezo.js"></script>
+</body>
+</html>

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Buszvaktérkép</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="vendor/maplibre-gl.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-vehicle="busz">
+  <div class="app">
+    <aside class="panel">
+      <header class="brand">
+        <nav class="switch" aria-label="Oldalak">
+          <a href="index.html">Troli</a>
+          <a href="busz.html" aria-current="page">Busz</a>
+          <a href="tereles.html">Terelés</a>
+          <a href="tervezo.html">Tervező</a>
+        </nav>
+        <h1>Buszvaktérkép</h1>
+        <p class="progress" id="progressText"></p>
+      </header>
+
+      <section class="routes" aria-label="Vonalak">
+        <div class="groups" id="routeGroups" role="radiogroup" aria-label="Vonalcsoport"></div>
+        <input type="search" class="search" id="routeSearch" placeholder="Keresés: vonalszám vagy végállomás" aria-label="Vonal keresése" autocomplete="off">
+        <div class="route-grid scroll" id="routeGrid"></div>
+        <button type="button" class="btn quiet" id="randomBtn">Véletlen vonal</button>
+      </section>
+
+      <section class="task">
+        <p class="empty" id="taskEmpty">Válassz egy vonalat, és rajzold be az útvonalát a térképre. A kitöltött számok azok a vonalak, amelyeket már legalább 95%-os eredménnyel berajzoltál.</p>
+
+        <div id="taskBody" hidden>
+          <div class="task-head">
+            <span class="tile big" id="taskBadge" aria-hidden="true"></span>
+            <h2 id="taskTitle"></h2>
+          </div>
+
+          <ol class="termini" id="termini" hidden>
+            <li><span class="dot start" aria-hidden="true"></span><span id="terminusA"></span></li>
+            <li><span class="dot end" aria-hidden="true"></span><span id="terminusB"></span></li>
+          </ol>
+          <div class="links">
+            <button type="button" class="link" id="namesBtn"></button>
+            <button type="button" class="link" id="terminiBtn"></button>
+          </div>
+
+          <div class="mode" role="radiogroup" aria-label="Melyik irányt kell berajzolni">
+            <button type="button" role="radio" data-mode="both">Mindkét irány</button>
+            <button type="button" role="radio" data-mode="one">Egy irány</button>
+          </div>
+          <p class="hint" id="modeHint"></p>
+
+          <div class="tools">
+            <button type="button" class="btn" id="undoBtn" title="Utolsó pont visszavonása (⌘Z / Ctrl+Z vagy jobb klikk)">Visszavonás</button>
+            <button type="button" class="btn" id="newSegBtn" title="Különálló szakasz kezdése (N)">Új szakasz</button>
+            <button type="button" class="btn" id="clearBtn">Törlés</button>
+          </div>
+          <label class="check">
+            <input type="checkbox" id="snapToggle" checked>
+            <span>Utcákhoz igazítás</span>
+          </label>
+          <p class="status" id="drawStatus"></p>
+
+          <div class="actions">
+            <button type="button" class="btn primary" id="checkBtn" title="Enter">Ellenőrzés</button>
+            <button type="button" class="btn" id="revealBtn"></button>
+          </div>
+
+          <div class="result" id="result" hidden>
+            <div id="scoreBlock">
+              <p class="score"><span id="scoreNum"></span><span class="unit">%</span></p>
+              <p class="verdict" id="verdict"></p>
+              <dl class="metrics">
+                <div><dt>Lefedettség</dt><dd id="recallText"></dd></div>
+                <div><dt>Pontosság</dt><dd id="precisionText"></dd></div>
+              </dl>
+              <ul class="legend">
+                <li><i class="sw ok"></i>jó helyen rajzoltad</li>
+                <li><i class="sw wrong"></i>itt nem jár a busz</li>
+                <li id="legendReverse" hidden><i class="sw reverse"></i>rossz irányba rajzoltad</li>
+                <li><i class="sw miss"></i>kimaradt szakasz</li>
+              </ul>
+            </div>
+            <p class="oneway-note" id="onewayNote" hidden>
+              <span class="arrow-sw" aria-hidden="true"></span>
+              <span>Ahol nyilak vannak, ott a busz csak a nyíl irányába jár, visszafelé más utcán megy.</span>
+            </p>
+            <label class="check">
+              <input type="checkbox" id="stopsToggle">
+              <span>Megállók (rámutatva látod a nevüket)</span>
+            </label>
+            <div class="actions">
+              <button type="button" class="btn" id="retryBtn">Újrarajzolom</button>
+              <button type="button" class="btn" id="nextBtn">Következő vonal</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <details class="help">
+        <summary>Hogyan rajzolj?</summary>
+        <ul>
+          <li>Kattints a vonal egyik végállomásánál, majd sorban a fordulópontoknál. Két kattintás között a vonal magától követi az utcákat.</li>
+          <li>Ha nem a jó utcán vitte a vonalat, tegyél közbülső pontot.</li>
+          <li><kbd>⌘Z</kbd> / <kbd>Ctrl+Z</kbd> vagy jobb klikk: az utolsó pont visszavonása.</li>
+          <li>Ahol a két irány más utcán jár (egyirányú utcapár, végállomási hurok), a rajz irányának is stimmelnie kell. Rajzolj körbe: az egyik végállomástól a másikig, majd onnan vissza. A kék nyilak mutatják, merre halad a rajzod.</li>
+          <li><kbd>N</kbd>: különálló szakasz kezdése.</li>
+          <li><kbd>Enter</kbd>: ellenőrzés. A vonalat akkor tudod, ha az eredményed legalább 95%.</li>
+        </ul>
+      </details>
+
+      <footer class="credits">
+        <p id="feedInfo"></p>
+        <p>Térkép: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> közreműködők</p>
+      </footer>
+    </aside>
+
+    <main class="map-wrap">
+      <div id="map"></div>
+      <div class="map-tools">
+        <label class="map-btn map-check" title="Utcanevek a térképen (nagyítva látszanak)">
+          <input type="checkbox" id="namesToggle" autocomplete="off" data-load="data/street-names.js vendor/glyphs.js">
+          <span>Utcanevek</span>
+        </label>
+        <button type="button" class="map-btn" id="resetView" title="Az egész hálózat">Teljes nézet</button>
+      </div>
+      <div class="toast" id="toast" role="status" hidden></div>
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="data/bus-network.js"></script>
+  <script src="data/bus-routes.js"></script>
+  <script src="js/network.js"></script>
+  <script src="js/basemap.js"></script>
+  <script src="js/streetnames.js"></script>
+  <script src="js/grade.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
